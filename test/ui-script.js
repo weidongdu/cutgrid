@@ -49,13 +49,46 @@ function setMode(m,btn){
   },{once:true});
   updatePlaybackUI();updateScope();
 }
+/* ---------- 预览解码能力判定 ----------
+   预览靠浏览器原生解码，而 Chromium 默认只能解 H.264 / VP9 / AV1。
+   HEVC(H.265) 在部分系统上是"能读容器、能播音频、画面解不出"（videoWidth=0），
+   过去这种情况只留一块黑屏，用户不知道发生了什么。这里显式说明。 */
+const CODEC_LABEL={h264:'H.264 / AVC',hevc:'HEVC / H.265',vp9:'VP9',av1:'AV1',mpeg4:'MPEG-4',prores:'ProRes'};
+const CODEC_MIME={h264:'video/mp4; codecs="avc1.42E01E"',hevc:'video/mp4; codecs="hvc1"',vp9:'video/webm; codecs="vp9"',av1:'video/mp4; codecs="av01.0.05M.08"'};
+function canPlayCodec(c){
+  const key=String(c||'').toLowerCase();
+  const mime=CODEC_MIME[key];
+  if(!mime)return 'unknown';
+  const v=document.createElement('video');
+  return (v.canPlayType(mime)||'')===''?'no':'ok';
+}
+const codecLabel=c=>CODEC_LABEL[String(c||'').toLowerCase()]||String(c||'').toUpperCase();
+function showPvMiss(kind,detail){
+  const box=$('pvMiss');if(!box)return;
+  const c=project?project.codec:'';
+  if(kind==='audio-only'){
+    $('pvMissTitle').textContent='这条素材没有视频轨';
+    $('pvMissBody').textContent='只有音频可以被播放，时间轴按音轨切分。';
+  }else if(kind==='decode-error'){
+    $('pvMissTitle').textContent='画面解码失败';
+    $('pvMissBody').textContent='浏览器报告的错误：'+(detail||'未知')+'。换一条素材或刷新页面重试。';
+  }else{
+    $('pvMissTitle').textContent='浏览器解不了 '+codecLabel(c)+' 的画面';
+    $('pvMissBody').textContent='这条素材的视频轨超出当前浏览器的解码能力（HEVC/H.265 常见于手机、相机、无人机与录屏文件）。音轨能播，画面无法显示。';
+  }
+  box.classList.add('on');
+}
+function hidePvMiss(){const b=$('pvMiss');if(b)b.classList.remove('on')}
+
 function loadVideo(){
   const v=player(),has=!!project;
   $('frame').style.display=has?'none':'block';
   $('viewerPh').style.display=has?'none':'grid';
   v.style.display=has?'block':'none';
+  hidePvMiss();
   if(!has){v.pause();v.removeAttribute('src');v.load();setIcon(false);return}
   const base=pvMode==='result'?'/api/media/result':'/api/media/source';
+  if(canPlayCodec(project.codec)==='no')showPvMiss('codec-nosupport');
   v.src=base+'?v='+Date.now();
   v.load();
 }
@@ -564,10 +597,22 @@ window.addEventListener('dragover',e=>e.preventDefault());
 window.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer?.files?.[0];if(f)uploadFile(f)});
 player().addEventListener('timeupdate',onTimeUpdate);
 player().addEventListener('loadedmetadata',()=>updatePlaybackUI());
+player().addEventListener('loadeddata',()=>{
+  if(!project)return;
+  const w=player().videoWidth;
+  if(w>0){hidePvMiss();return}
+  // 容器读得懂、音轨能播，但解不出视频帧：绝大多数是 HEVC
+  if(project.width>0)showPvMiss('codec-nosupport');else showPvMiss('audio-only');
+});
 player().addEventListener('ended',()=>setIcon(false));
 player().addEventListener('play',()=>setIcon(true));
 player().addEventListener('pause',()=>setIcon(false));
-player().addEventListener('error',()=>{if(project&&player().src)toast('视频解码失败：该编码浏览器可能不支持（导出不受影响）')});
+player().addEventListener('error',()=>{
+  const v=player();
+  if(!project||!v.getAttribute('src'))return;
+  const msg=v.error?['','已中止','网络错误','解码错误','格式不支持'][v.error.code]||('错误码 '+v.error.code):'未知';
+  showPvMiss('decode-error',msg);
+});
 
 (async function boot(){
   try{const h=await api('/api/health');if(h.status!=='ok')toast('服务未就绪')}catch(e){toast('无法连接本地服务，请用 start 脚本启动')}
