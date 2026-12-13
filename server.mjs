@@ -268,9 +268,13 @@ const server = http.createServer(async (req, res) => {
         const i = Number(u.searchParams.get('i') || 0);
         const frames = await thumbsFor(src);
         if (!Number.isInteger(i) || i < 0 || i >= frames.length) throw appError('E-INPUT', '缩略图索引越界', String(i));
-        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': frames[i].length, 'Cache-Control': 'public, max-age=86400' });
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': frames[i].length, 'Cache-Control': 'no-store' });
         return res.end(frames[i]);
       }
+    }
+    // 操作指南视频：走 Range 端点，<video> 才能拖动进度条
+    if ((req.method === 'GET' || req.method === 'HEAD') && u.pathname === '/docs/guide.mp4') {
+      return await serveFile(req, res, path.join(ROOT, 'docs', 'guide.mp4'), { cache: true });
     }
     if (u.pathname.startsWith('/api/')) {
       const route = matchRoute(req.method, u.pathname);

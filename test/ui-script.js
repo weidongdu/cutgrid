@@ -8,6 +8,9 @@ const clips=()=>project?project.clips:[];
 const player=()=>document.getElementById('player');
 const $=id=>document.getElementById(id);
 const segHue=k=>186+((k%6)*16);
+// 缩略图 URL 必须随素材变化，否则浏览器会拿旧素材的强缓存图（换片后时间轴显示错画面）
+const hash36=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
+const thumbUrl=i=>'/api/media/thumb?i='+i+'&v='+hash36(project?project.sourcePath:'');
 
 async function api(p,method='GET',body){
   const r=await fetch(p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
@@ -217,7 +220,7 @@ function buildTimeline(){
   }
   list.forEach((g,i)=>{
     const el=document.createElement('button');el.className='gop';el.style.width=(col-3)+'px';el.style.margin='0 1.5px';
-    const thumb=mediaInfo&&mediaInfo.thumbs>i?`<img class="thumb" src="/api/media/thumb?i=${i}" loading="lazy" alt="">`:'';
+    const thumb=mediaInfo&&mediaInfo.thumbs>i?`<img class="thumb" src="${thumbUrl(i)}" loading="lazy" alt="">`:'';
     const k=owner.get(i);
     const pnum=k===undefined?'':`<span class="pnum" style="background:hsl(${segHue(k)} 72% 60%)">#${k+1}</span>`;
     el.innerHTML=`${thumb}<span class="ib">I</span>${pnum}<span class="lb">${g.startTime.toFixed(1)}s</span>`;
@@ -435,7 +438,7 @@ function renderOut(){
     d.style.borderColor=`hsl(${segHue(k)} 70% 55%)`;
     d.style.background=`linear-gradient(180deg, hsl(${segHue(k)} 70% 45% / 0.26), hsl(${segHue(k)} 70% 45% / 0.1))`;
     const s=gops()[c.gopStart],e=gops()[c.gopEnd];
-    const thumb=(hh>=44&&mediaInfo&&mediaInfo.thumbs>c.gopStart)?`<img class="cthumb" src="/api/media/thumb?i=${c.gopStart}" alt="">`:'';
+    const thumb=(hh>=44&&mediaInfo&&mediaInfo.thumbs>c.gopStart)?`<img class="cthumb" src="${thumbUrl(c.gopStart)}" alt="">`:'';
     const wide=cw>=92, mid=cw>=54;
     d.innerHTML=`${thumb}<span class="num" style="background:hsl(${segHue(k)} 70% 50%)">#${k+1}</span>`
       +(wide?`<span class="nm">${fmt(s.startTime)}→${fmt(e.endTime)} · ${(e.endTime-s.startTime).toFixed(1)}s</span>`:(mid?`<span class="nm">${n}G</span>`:''))
@@ -462,7 +465,7 @@ function renderLeft(){
   const el=$('leftbody');
   const pathBox=`<div style="margin-bottom:6px"><input id="pathInput" style="width:100%;box-sizing:border-box;background:#0c1420;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:7px;font-size:11px" placeholder="视频绝对路径"></div><div style="display:flex;gap:6px;margin-bottom:10px"><button class="ghostbtn" style="flex:1;padding:6px 8px" onclick="openPath()">打开</button><button class="ghostbtn" style="flex:1;padding:6px 8px" onclick="pickFile()">选择文件</button></div>`;
   if(leftIdx===0){
-    const thumb=mediaInfo&&mediaInfo.thumbs?`<img src="/api/media/thumb?i=0" style="width:48px;height:34px;object-fit:cover;border-radius:5px;flex:none">`:'<div class="pv"><b>MP4</b></div>';
+    const thumb=mediaInfo&&mediaInfo.thumbs?`<img src="${thumbUrl(0)}" style="width:48px;height:34px;object-fit:cover;border-radius:5px;flex:none">`:'<div class="pv"><b>MP4</b></div>';
     el.innerHTML=`<div class="ltitle">本地素材 <span>${project?1:0} 项</span></div>${pathBox}
       ${project?`<div class="mat" onclick="seekTo(0);document.getElementById('player').play().catch(()=>{})">${thumb}<div class="info"><b>${(project.displayName||project.sourcePath).split(/[\\/]/).pop()}</b><span>${clock(project.duration)} · ${project.width}×${project.height}</span></div><span class="mini">${project.codec}</span></div>`:''}
       <div class="import" style="margin-top:${project?'10px':'0'}">拖入视频 / 在上方输入路径<br>不会修改原文件</div>
@@ -530,6 +533,19 @@ function openExport(){
 }
 function openDoc(){$('docMask').classList.add('on')}
 function closeMask(id){$(id).classList.remove('on')}
+/* 操作指南：首开源、无工程时自动出现一次；关掉后记住，不再打扰 */
+function openGuide(){
+  const m=$('guideMask');if(!m)return;
+  m.classList.add('on');
+  const v=$('guideVid');
+  try{v.currentTime=0}catch{}
+  v.play().catch(()=>{});
+}
+function closeGuide(){
+  closeMask('guideMask');
+  const v=$('guideVid');if(v)v.pause();
+  try{localStorage.setItem('cutgrid.guideSeen','1')}catch{}
+}
 function playResult(){
   const el=$('resultVideo');el.classList.add('on');
   el.src='/api/media/result?t='+Date.now();el.load();
@@ -621,5 +637,9 @@ player().addEventListener('error',()=>{
   try{
     const p=await api('/api/project');
     if(p){await refreshProject(p)}
+    else{
+      let seen=false;try{seen=!!localStorage.getItem('cutgrid.guideSeen')}catch{}
+      if(!seen)setTimeout(openGuide,600);
+    }
   }catch(e){/* 服务尚无工程 */}
 })();

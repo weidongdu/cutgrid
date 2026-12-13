@@ -8,6 +8,7 @@ test/fixtures/demo.mp4
 test/**/*.bin
 test/cdp-screenshot.png
 test/ux-*.png
+test/guide-open.png
 test/fixture-frame.png
 test/ux-probe-out.txt
 

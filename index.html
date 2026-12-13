@@ -208,6 +208,18 @@ button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;backgrou
 .pvmodes .mh{margin-left:auto;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .viewer video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a121c;display:block}
 .viewer .ph{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:11px;text-align:center;line-height:1.8}
+.phbtn{margin-top:10px;padding:6px 14px;border-radius:7px;border:1px solid rgba(37,199,199,.5);background:rgba(37,199,199,.12);color:var(--cyan);font-size:11.5px}
+.phbtn:hover{background:rgba(37,199,199,.2);color:#eaf6ff}
+/* 操作指南弹层 */
+.modal.wide{width:min(100%,880px)}
+.guidegrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+#guideVid{width:100%;height:auto;border-radius:9px;background:#000;display:block;border:1px solid var(--line);aspect-ratio:1280/864;object-fit:contain}
+.gside{min-width:0}
+.gsteps{margin:0;padding-left:18px;color:var(--sub);font-size:11.5px;line-height:1.8}
+.gsteps li{margin-bottom:7px}
+.gsteps b{color:var(--text);font-weight:500}
+.gnote{margin:12px 0 0;font-size:10.5px;line-height:1.7;color:var(--muted);border-top:1px dashed var(--line);padding-top:9px}
+@media (max-width:760px){.guidegrid{grid-template-columns:1fr}}
 /* 预览解不了画面时的显式说明：黑屏不能自己解释自己 */
 .pvmiss{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:0 30px;text-align:center;background:rgba(10,18,28,.92);z-index:4;pointer-events:none}
 .pvmiss.on{display:flex}
@@ -267,7 +279,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;backgrou
 <div class="app">
   <header class="topbar">
     <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none"><rect x="2" y="5" width="5" height="14" rx="1.2" fill="#fff"/><rect x="9.5" y="5" width="5" height="14" rx="1.2" fill="#ffd0dd"/><rect x="17" y="5" width="5" height="14" rx="1.2" fill="#fff"/></svg></div><b>格剪</b><span>CutGrid</span></div>
-    <div class="menu"><button>文件</button><button>编辑</button><button onclick="openDoc()">帮助 · 设计说明</button></div>
+    <div class="menu"><button>文件</button><button>编辑</button><button onclick="openGuide()">▶ 操作指南</button><button onclick="openDoc()">帮助 · 设计说明</button></div>
     <div class="save"><i></i>自动保存 19:24</div>
     <button class="export" onclick="openExport()">导出</button>
   </header>
@@ -295,7 +307,7 @@ button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;backgrou
         <div class="viewer" id="viewer">
           <svg viewBox="0 0 320 180" id="frame"></svg>
           <video id="player" playsinline preload="metadata" style="display:none"></video>
-          <div class="ph" id="viewerPh">尚未导入素材<br>在左侧输入路径或点「选择文件」</div>
+          <div class="ph" id="viewerPh">尚未导入素材<br>在左侧输入路径或点「选择文件」<br><button class="phbtn" onclick="openGuide()">▶ 看 35 秒操作演示</button></div>
           <div class="pvmiss" id="pvMiss">
             <b id="pvMissTitle">预览画面不可用</b>
             <p id="pvMissBody"></p>
@@ -398,6 +410,28 @@ button{font-family:inherit;font-size:inherit;cursor:pointer;border:none;backgrou
   </div>
 </div>
 
+<!-- 操作指南弹层：首次打开且尚无工程时自动出现，也可从帮助菜单/空状态随时打开 -->
+<div class="mask" id="guideMask" onclick="if(event.target===this)closeGuide()">
+  <div class="modal wide">
+    <div class="mhead"><h3>操作指南 · 35 秒看完怎么用</h3><button class="x" onclick="closeGuide()">×</button></div>
+    <div class="mbody">
+      <div class="guidegrid">
+        <video id="guideVid" src="/docs/guide.mp4" controls playsinline preload="metadata"></video>
+        <div class="gside">
+          <ol class="gsteps">
+            <li><b>打开素材</b>：自动扫描关键帧，时间轴按 GOP 切成一格一格的画面</li>
+            <li><b>选段</b>：点格子，<code>Shift + 点击</code> 选连续区间</li>
+            <li><b>＋加入</b>：片段落在它取材的 GOP 正下方，空档就是「这段没选用」</li>
+            <li><b>调整</b>：复制 / 删除 / 排序；输出轨的顺序就是导出顺序</li>
+            <li><b>导出</b>：只做流复制 + 拼接，不重编码；导出后逐流核对 hash</li>
+          </ol>
+          <p class="gnote">演示素材由代码生成，不含任何真实影像。没有关键帧的地方切不了——这是零重编码的代价，也是它能秒出片的原因。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 设计说明弹层 -->
 <div class="mask" id="docMask">
   <div class="modal">
@@ -440,6 +474,9 @@ const clips=()=>project?project.clips:[];
 const player=()=>document.getElementById('player');
 const $=id=>document.getElementById(id);
 const segHue=k=>186+((k%6)*16);
+// 缩略图 URL 必须随素材变化，否则浏览器会拿旧素材的强缓存图（换片后时间轴显示错画面）
+const hash36=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return (h>>>0).toString(36)};
+const thumbUrl=i=>'/api/media/thumb?i='+i+'&v='+hash36(project?project.sourcePath:'');
 
 async function api(p,method='GET',body){
   const r=await fetch(p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
@@ -649,7 +686,7 @@ function buildTimeline(){
   }
   list.forEach((g,i)=>{
     const el=document.createElement('button');el.className='gop';el.style.width=(col-3)+'px';el.style.margin='0 1.5px';
-    const thumb=mediaInfo&&mediaInfo.thumbs>i?`<img class="thumb" src="/api/media/thumb?i=${i}" loading="lazy" alt="">`:'';
+    const thumb=mediaInfo&&mediaInfo.thumbs>i?`<img class="thumb" src="${thumbUrl(i)}" loading="lazy" alt="">`:'';
     const k=owner.get(i);
     const pnum=k===undefined?'':`<span class="pnum" style="background:hsl(${segHue(k)} 72% 60%)">#${k+1}</span>`;
     el.innerHTML=`${thumb}<span class="ib">I</span>${pnum}<span class="lb">${g.startTime.toFixed(1)}s</span>`;
@@ -867,7 +904,7 @@ function renderOut(){
     d.style.borderColor=`hsl(${segHue(k)} 70% 55%)`;
     d.style.background=`linear-gradient(180deg, hsl(${segHue(k)} 70% 45% / 0.26), hsl(${segHue(k)} 70% 45% / 0.1))`;
     const s=gops()[c.gopStart],e=gops()[c.gopEnd];
-    const thumb=(hh>=44&&mediaInfo&&mediaInfo.thumbs>c.gopStart)?`<img class="cthumb" src="/api/media/thumb?i=${c.gopStart}" alt="">`:'';
+    const thumb=(hh>=44&&mediaInfo&&mediaInfo.thumbs>c.gopStart)?`<img class="cthumb" src="${thumbUrl(c.gopStart)}" alt="">`:'';
     const wide=cw>=92, mid=cw>=54;
     d.innerHTML=`${thumb}<span class="num" style="background:hsl(${segHue(k)} 70% 50%)">#${k+1}</span>`
       +(wide?`<span class="nm">${fmt(s.startTime)}→${fmt(e.endTime)} · ${(e.endTime-s.startTime).toFixed(1)}s</span>`:(mid?`<span class="nm">${n}G</span>`:''))
@@ -894,7 +931,7 @@ function renderLeft(){
   const el=$('leftbody');
   const pathBox=`<div style="margin-bottom:6px"><input id="pathInput" style="width:100%;box-sizing:border-box;background:#0c1420;border:1px solid var(--line);border-radius:6px;color:var(--text);padding:7px;font-size:11px" placeholder="视频绝对路径"></div><div style="display:flex;gap:6px;margin-bottom:10px"><button class="ghostbtn" style="flex:1;padding:6px 8px" onclick="openPath()">打开</button><button class="ghostbtn" style="flex:1;padding:6px 8px" onclick="pickFile()">选择文件</button></div>`;
   if(leftIdx===0){
-    const thumb=mediaInfo&&mediaInfo.thumbs?`<img src="/api/media/thumb?i=0" style="width:48px;height:34px;object-fit:cover;border-radius:5px;flex:none">`:'<div class="pv"><b>MP4</b></div>';
+    const thumb=mediaInfo&&mediaInfo.thumbs?`<img src="${thumbUrl(0)}" style="width:48px;height:34px;object-fit:cover;border-radius:5px;flex:none">`:'<div class="pv"><b>MP4</b></div>';
     el.innerHTML=`<div class="ltitle">本地素材 <span>${project?1:0} 项</span></div>${pathBox}
       ${project?`<div class="mat" onclick="seekTo(0);document.getElementById('player').play().catch(()=>{})">${thumb}<div class="info"><b>${(project.displayName||project.sourcePath).split(/[\\/]/).pop()}</b><span>${clock(project.duration)} · ${project.width}×${project.height}</span></div><span class="mini">${project.codec}</span></div>`:''}
       <div class="import" style="margin-top:${project?'10px':'0'}">拖入视频 / 在上方输入路径<br>不会修改原文件</div>
@@ -962,6 +999,19 @@ function openExport(){
 }
 function openDoc(){$('docMask').classList.add('on')}
 function closeMask(id){$(id).classList.remove('on')}
+/* 操作指南：首开源、无工程时自动出现一次；关掉后记住，不再打扰 */
+function openGuide(){
+  const m=$('guideMask');if(!m)return;
+  m.classList.add('on');
+  const v=$('guideVid');
+  try{v.currentTime=0}catch{}
+  v.play().catch(()=>{});
+}
+function closeGuide(){
+  closeMask('guideMask');
+  const v=$('guideVid');if(v)v.pause();
+  try{localStorage.setItem('cutgrid.guideSeen','1')}catch{}
+}
 function playResult(){
   const el=$('resultVideo');el.classList.add('on');
   el.src='/api/media/result?t='+Date.now();el.load();
@@ -1053,6 +1103,10 @@ player().addEventListener('error',()=>{
   try{
     const p=await api('/api/project');
     if(p){await refreshProject(p)}
+    else{
+      let seen=false;try{seen=!!localStorage.getItem('cutgrid.guideSeen')}catch{}
+      if(!seen)setTimeout(openGuide,600);
+    }
   }catch(e){/* 服务尚无工程 */}
 })();
 </script>
