@@ -1,0 +1,16 @@
+# 跨平台换行契约：
+# 源码统一 LF（bash 脚本必须 LF，否则 macOS / Ubuntu 下报错）
+* text=auto eol=lf
+
+# Windows 批处理必须 CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# 二进制，禁止任何换行或 diff 处理
+*.mp4 binary
+*.mov binary
+*.mkv binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.exe binary

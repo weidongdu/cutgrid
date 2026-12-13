@@ -1,0 +1,27 @@
+# ── 运行时工作目录：上传素材、切片、导出、verify_ref 等中间产物 ──
+.cutgrid/
+
+# ── 测试产物 ──
+test/export-out/
+test/fixtures/work/
+test/fixtures/demo.mp4
+test/**/*.bin
+test/cdp-screenshot.png
+test/ux-*.png
+test/fixture-frame.png
+test/ux-probe-out.txt
+
+# ── 本地 FFmpeg 二进制（体积大，按需放置，不入库）──
+test/tools/bin/
+
+# ── WorkBuddy 本地状态：CDP 浏览器 profile、项目记忆（含本机绝对路径）──
+.workbuddy/
+
+# ── 编辑器 / 操作系统 ──
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+desktop.ini
+*.tmp
+*.log

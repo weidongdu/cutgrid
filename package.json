@@ -1,0 +1,38 @@
+{
+  "name": "cutgrid",
+  "version": "0.1.0",
+  "description": "Cut and merge video on keyframe boundaries with zero re-encoding — no render, no quality loss, no wasted CPU.",
+  "type": "module",
+  "license": "MIT",
+  "author": "weidong <weidong.du@foxmail.com> (https://github.com/weidongdu)",
+  "homepage": "https://github.com/weidongdu/cutgrid",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/weidongdu/cutgrid.git"
+  },
+  "bugs": {
+    "url": "https://github.com/weidongdu/cutgrid/issues"
+  },
+  "keywords": [
+    "video",
+    "ffmpeg",
+    "lossless",
+    "cut",
+    "trim",
+    "merge",
+    "concat",
+    "keyframe",
+    "gop",
+    "stream-copy",
+    "no-reencode",
+    "video-editor"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "doctor": "node doctor.mjs",
+    "test": "node --test test/unit.test.mjs test/integration.test.mjs"
+  }
+}
